@@ -4,4 +4,4 @@
  */
 
 /* eslint-disable */
-export { MyComponent } from "./my-component.js";
+export { MyComponent } from './my-component.js';

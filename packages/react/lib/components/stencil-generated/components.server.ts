@@ -4,8 +4,6 @@
  */
 
 /* eslint-disable */
-import { type SerializeShadowRootOptions } from "@stencil/react-output-target/ssr";
-
+import type { SerializeShadowRootOptions } from '@stencil/react-output-target/ssr';
 export const serializeShadowRoot: SerializeShadowRootOptions = { default: "declarative-shadow-dom" };
-
-export { MyComponent } from "./my-component.server.js";
+export { MyComponent } from './my-component.server.js';

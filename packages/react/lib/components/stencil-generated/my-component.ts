@@ -7,21 +7,24 @@
 
 /* eslint-disable */
 
-import type { EventName, StencilReactComponent } from '@stencil/react-output-target/runtime';
-import { createComponent } from '@stencil/react-output-target/runtime';
 import React from 'react';
+import { createComponent } from '@stencil/react-output-target/runtime';
+import type { Components } from '@stencil-storybook-boilerplate/core/dist/components';
+import { MyComponent as MyComponentElement, defineCustomElement as defineMyComponent } from '@stencil-storybook-boilerplate/core/dist/components/my-component.js';
+import type { MyComponentCustomEvent } from '@stencil-storybook-boilerplate/core';
+import type { StencilReactComponent, EventName } from '@stencil/react-output-target/runtime';
 
-import { type MyComponentCustomEvent } from "@stencil-storybook-boilerplate/core";
-import type { Components } from "@stencil-storybook-boilerplate/core/dist/components";
-import { MyComponent as MyComponentElement, defineCustomElement as defineMyComponent } from "@stencil-storybook-boilerplate/core/dist/components/my-component.js";
-
-export type MyComponentEvents = { onButtonClick: EventName<MyComponentCustomEvent<any>> };
+export type MyComponentEvents = {
+  onButtonClick: EventName<MyComponentCustomEvent<any>>
+};
 
 export const MyComponent: StencilReactComponent<MyComponentElement, MyComponentEvents, Components.MyComponent, 'first'> = /*@__PURE__*/ createComponent<MyComponentElement, MyComponentEvents, Components.MyComponent, 'first'>({
     tagName: 'my-component',
     elementClass: MyComponentElement,
     // @ts-ignore - ignore potential React type mismatches between the Stencil Output Target and your project.
     react: React,
-    events: { onButtonClick: 'buttonClick' } as MyComponentEvents,
-    defineCustomElement: defineMyComponent
+    events: {
+      onButtonClick: 'buttonClick'
+    } as MyComponentEvents,
+    defineCustomElement: defineMyComponent,
 });

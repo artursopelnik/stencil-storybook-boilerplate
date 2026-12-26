@@ -7,29 +7,30 @@
 
 /* eslint-disable */
 
-import type { EventName, StencilReactComponent } from '@stencil/react-output-target/runtime';
-import { createComponent, type HydrateModule, type SerializeShadowRootOptions } from '@stencil/react-output-target/ssr';
-
-import { type MyComponentCustomEvent } from "@stencil-storybook-boilerplate/core";
+import { createComponent, type SerializeShadowRootOptions, type HydrateModule } from '@stencil/react-output-target/ssr';
+import type { Components } from '@stencil-storybook-boilerplate/core/dist/components';
 // @ts-ignore - ignore potential type issues as the project is importing itself
-import * as clientComponents from "@stencil-storybook-boilerplate/core/client";
-import type { Components } from "@stencil-storybook-boilerplate/core/dist/components";
-import { MyComponent as MyComponentElement } from "@stencil-storybook-boilerplate/core/dist/components/my-component.js";
+import * as clientComponents from '@stencil-storybook-boilerplate/core/client';
+import { MyComponent as MyComponentElement } from '@stencil-storybook-boilerplate/core/dist/components/my-component.js';
+import type { MyComponentCustomEvent } from '@stencil-storybook-boilerplate/core';
+import type { StencilReactComponent, EventName } from '@stencil/react-output-target/runtime';
 
 export const serializeShadowRoot: SerializeShadowRootOptions = { default: "declarative-shadow-dom" };
 
-export type MyComponentEvents = { onButtonClick: EventName<MyComponentCustomEvent<any>> };
+export type MyComponentEvents = {
+  onButtonClick: EventName<MyComponentCustomEvent<any>>
+};
 
 export const MyComponent: StencilReactComponent<MyComponentElement, MyComponentEvents, Components.MyComponent, 'first'> = /*@__PURE__*/ createComponent<MyComponentElement, MyComponentEvents, Components.MyComponent, 'first'>({
     tagName: 'my-component',
     properties: {
-        count: 'count',
-        first: 'first',
-        middle: 'middle',
-        last: 'last',
-        aria: 'aria'
+      count: 'count',
+      first: 'first',
+      middle: 'middle',
+      last: 'last',
+      aria: 'aria'
     },
     hydrateModule: typeof window === 'undefined' ? (import('@stencil-storybook-boilerplate/core/hydrate') as Promise<HydrateModule>) : undefined,
     clientModule: clientComponents.MyComponent as StencilReactComponent<MyComponentElement, MyComponentEvents, Components.MyComponent, 'first'>,
-    serializeShadowRoot
+    serializeShadowRoot,
 });
