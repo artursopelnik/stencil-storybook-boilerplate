@@ -175,7 +175,7 @@ const NAMESPACE = 'stencil-storybook-boilerplate';
 const BUILD = /* stencil-storybook-boilerplate */ { hotModuleReplacement: false, hydratedSelectorName: "hydrated", prop: true, propChangeCallback: false, slotRelocation: true, updatable: true};
 
 /*
- Stencil Hydrate Platform v4.45.2 | MIT Licensed | https://stenciljs.com
+ Stencil Hydrate Platform v4.45.8 | MIT Licensed | https://stenciljs.com
  */
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -661,6 +661,7 @@ function getHostSlotNodes(childNodes, hostName, slotName) {
       if (typeof slotName !== "undefined") return slottedNodes;
     }
     slottedNodes = [...slottedNodes, ...getHostSlotNodes(internalCall(childNode, "childNodes"), hostName, slotName)];
+    if (typeof slotName !== "undefined" && slottedNodes.length) return slottedNodes;
   }
   return slottedNodes;
 }
@@ -814,7 +815,7 @@ var addStyle = (styleContainerNode, cmpMeta, mode) => {
       }
       const existingStyleElm = styleContainerNode.querySelector(`[${HYDRATED_STYLE_ID}="${scopeId2}"]`);
       if (existingStyleElm) {
-        existingStyleElm.textContent = style;
+        appliedStyles.add(scopeId2);
       } else if (!appliedStyles.has(scopeId2)) {
         styleElm = win.document.createElement("style");
         styleElm.textContent = style;
@@ -822,7 +823,7 @@ var addStyle = (styleContainerNode, cmpMeta, mode) => {
         if (nonce != null) {
           styleElm.setAttribute("nonce", nonce);
         }
-        if ((cmpMeta.$flags$ & 2 /* scopedCssEncapsulation */ || cmpMeta.$flags$ & 128 /* shadowNeedsScopedCss */ || cmpMeta.$flags$ & 1 /* shadowDomEncapsulation */)) {
+        {
           styleElm.setAttribute(HYDRATED_STYLE_ID, scopeId2);
         }
         if (!(cmpMeta.$flags$ & 1 /* shadowDomEncapsulation */)) {
@@ -884,8 +885,9 @@ var isComplexType = (o) => {
 };
 
 // src/runtime/vdom/h.ts
+var VNODE = /* @__PURE__ */ Symbol.for("stencil.vnode");
 var h = (nodeName, vnodeData, ...children) => {
-  if (typeof nodeName === "string") {
+  if (typeof nodeName === "string" && nodeName.includes("-")) {
     nodeName = transformTag(nodeName);
   }
   let child = null;
@@ -902,7 +904,7 @@ var h = (nodeName, vnodeData, ...children) => {
       } else if (child != null && typeof child !== "boolean") {
         if (simple = typeof nodeName !== "function" && !isComplexType(child)) {
           child = String(child);
-        } else if (typeof nodeName !== "function" && child.$flags$ === void 0) {
+        } else if (typeof nodeName !== "function" && !child[VNODE]) {
           {
             consoleError("Invalid vNode child");
           }
@@ -952,7 +954,8 @@ var newVNode = (tag, text) => {
     // Normalize undefined to null to prevent rendering "undefined" as text
     $text$: text != null ? text : null,
     $elm$: null,
-    $children$: null
+    $children$: null,
+    [VNODE]: 1
   };
   {
     vnode.$attrs$ = null;
@@ -1115,7 +1118,7 @@ var clientHydrate = (parentVNode, childRenderNodes, slotNodes, shadowRootNodes, 
   let i2;
   if (node.nodeType === 1 /* ElementNode */) {
     childNodeType = node.getAttribute(HYDRATE_CHILD_ID);
-    if (childNodeType) {
+    if (childNodeType && node !== hostElm) {
       childIdSplt = childNodeType.split(".");
       if (childIdSplt[0] === hostId || childIdSplt[0] === "0") {
         childVNode = createSimpleVNode({
@@ -1344,7 +1347,8 @@ var addSlottedNodes = (slottedNodes, slotNodeId, slotName, slotNode, hostId) => 
   slottedNodes[slotNodeId] = slottedNodes[slotNodeId] || [];
   if (!slottedNode || ((_a2 = slottedNode.nodeValue) == null ? void 0 : _a2.startsWith(SLOT_NODE_ID + "."))) return;
   do {
-    if (slottedNode && ((slottedNode["getAttribute"] && slottedNode.getAttribute("slot") || slottedNode["s-sn"]) === slotName || slotName === "" && !slottedNode["s-sn"] && (!slottedNode["getAttribute"] || !slottedNode.getAttribute("slot")) && (slottedNode.nodeType === 8 /* CommentNode */ || slottedNode.nodeType === 3 /* TextNode */))) {
+    const ssrSlotName = slottedNode && slottedNode["getAttribute"] && slottedNode.getAttribute("s-sn");
+    if (slottedNode && (ssrSlotName === slotName || (slottedNode["getAttribute"] && slottedNode.getAttribute("slot") || slottedNode["s-sn"]) === slotName || slotName === "" && !slottedNode["s-sn"] && (!slottedNode["getAttribute"] || !slottedNode.getAttribute("slot")) && (slottedNode.nodeType === 8 /* CommentNode */ || slottedNode.nodeType === 3 /* TextNode */))) {
       slottedNode["s-sn"] = slotName;
       slottedNodes[slotNodeId].push({ slot: slotNode, node: slottedNode, hostId });
     }
@@ -1979,6 +1983,8 @@ var setAccessor = (elm, memberName, oldValue, newValue, isSvg, flags, initialRen
       memberName = memberName.slice(3);
     } else if (isMemberInElement(win, ln)) {
       memberName = ln.slice(2);
+    } else if (memberName.endsWith(CAPTURE_EVENT_SUFFIX) && isMemberInElement(win, ln.slice(0, -CAPTURE_EVENT_SUFFIX.length))) {
+      memberName = ln.slice(2, -CAPTURE_EVENT_SUFFIX.length) + CAPTURE_EVENT_SUFFIX;
     } else {
       memberName = ln[2] + memberName.slice(3);
     }
@@ -2679,14 +2685,17 @@ var originalLocationDebugNode = (nodeToRelocate) => {
 // src/runtime/update-component.ts
 var attachToAncestor = (hostRef, ancestorComponent) => {
   if (ancestorComponent && !hostRef.$onRenderResolve$ && ancestorComponent["s-p"]) {
-    const index = ancestorComponent["s-p"].push(
-      new Promise(
-        (r) => hostRef.$onRenderResolve$ = () => {
-          ancestorComponent["s-p"].splice(index - 1, 1);
-          r();
+    const childrenPromises = ancestorComponent["s-p"];
+    const promise = new Promise((resolve) => {
+      hostRef.$onRenderResolve$ = () => {
+        const index = childrenPromises.indexOf(promise);
+        if (index > -1) {
+          childrenPromises.splice(index, 1);
         }
-      )
-    );
+        resolve();
+      };
+    });
+    childrenPromises.push(promise);
   }
 };
 var scheduleUpdate = (hostRef, isInitialLoad) => {
@@ -5453,7 +5462,8 @@ const myComponentCss = () => `:host{max-width:1280px;margin:0 auto;padding:2rem;
 
 class MyComponent {
     constructor(hostRef) {
-        registerInstance(this, hostRef);
+        if (new.target === MyComponent)
+            registerInstance(this, hostRef);
         this.buttonClick = createEvent(this, "buttonClick");
         /**
          * The number of times the button has been clicked.
@@ -5590,7 +5600,7 @@ var NAMESPACE = (
 );
 
 /*
- Stencil Hydrate Runner v4.45.2 | MIT Licensed | https://stenciljs.com
+ Stencil Hydrate Runner v4.45.8 | MIT Licensed | https://stenciljs.com
  */
 var __create = Object.create;
 var __defProp = Object.defineProperty;
@@ -6018,6 +6028,10 @@ var MockAttributeMap = class {
 function getNamespaceURI(namespaceURI) {
   return namespaceURI === XLINK_NS ? null : namespaceURI;
 }
+var INVALID_ATTR_NAME_REGEX = /^$|[\t\n\f\r \0/>=]/;
+function isValidAttributeName(attrName) {
+  return !INVALID_ATTR_NAME_REGEX.test(String(attrName));
+}
 function cloneAttributes(srcAttrs, sortByName = false) {
   const dstAttrs = new MockAttributeMap(srcAttrs.caseInsensitive);
   if (srcAttrs != null) {
@@ -6122,7 +6136,7 @@ var MockCSSStyleDeclaration = class {
       this._styles.clear();
       return;
     }
-    cssText.split(";").forEach((rule) => {
+    splitDeclarations(cssText).forEach((rule) => {
       rule = rule.trim();
       if (rule.length > 0) {
         const splt = rule.split(":");
@@ -6137,6 +6151,39 @@ var MockCSSStyleDeclaration = class {
     });
   }
 };
+function splitDeclarations(cssText) {
+  const declarations = [];
+  let current = "";
+  let depth = 0;
+  let quote = "";
+  for (let i = 0; i < cssText.length; i++) {
+    const char = cssText[i];
+    if (char === "\\" && i + 1 < cssText.length) {
+      current += char + cssText[++i];
+      continue;
+    }
+    if (quote) {
+      if (char === quote) {
+        quote = "";
+      }
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "(") {
+      depth++;
+    } else if (char === ")") {
+      if (depth > 0) {
+        depth--;
+      }
+    } else if (char === ";" && depth === 0) {
+      declarations.push(current);
+      current = "";
+      continue;
+    }
+    current += char;
+  }
+  declarations.push(current);
+  return declarations;
+}
 function createCSSStyleDeclaration() {
   return new Proxy(new MockCSSStyleDeclaration(), cssProxyHandler);
 }
@@ -6346,13 +6393,19 @@ function fireConnectedCallback(node) {
 }
 function disconnectNode(node) {
   if (node.nodeType === 1 /* ELEMENT_NODE */) {
-    if (node.nodeName.includes("-") === true && typeof node.disconnectedCallback === "function") {
-      if (tempDisableCallbacks.has(node.ownerDocument) === false) {
+    if (node.nodeName.includes("-") === true) {
+      if (typeof node.disconnectedCallback === "function" && tempDisableCallbacks.has(node.ownerDocument) === false) {
         try {
           node.disconnectedCallback();
         } catch (e) {
           console.error(e);
         }
+      }
+      const shadowRoot = node.shadowRoot;
+      if (shadowRoot != null) {
+        shadowRoot.childNodes.forEach((childNode) => {
+          disconnectNode(childNode);
+        });
       }
     }
     node.childNodes.forEach(disconnectNode);
@@ -6411,6 +6464,7 @@ function dashToPascalCase(str) {
 }
 
 // src/mock-doc/event.ts
+var dispatchTargets = /* @__PURE__ */ new WeakMap();
 var MockEvent = class {
   bubbles = false;
   cancelBubble = false;
@@ -6446,8 +6500,9 @@ var MockEvent = class {
    * @returns a composed path of the event
    */
   composedPath() {
+    var _a3;
     const composedPath = [];
-    let currentElement = this.target;
+    let currentElement = (_a3 = dispatchTargets.get(this)) != null ? _a3 : this.target;
     while (currentElement) {
       composedPath.push(currentElement);
       if (!currentElement.parentElement && currentElement.nodeName === "#document" /* DOCUMENT_NODE */) {
@@ -6588,15 +6643,15 @@ function getNextEventTarget(elm, ev) {
   if (elm.parentElement) {
     return elm.parentElement;
   }
-  if (elm.host && ev.composed) {
-    return elm.host;
-  }
-  if (ev.composed && elm.parentNode && elm.parentNode.host) {
-    return elm.parentNode.host;
+  const root = elm.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */ ? elm : elm.parentNode;
+  if (ev.composed && (root == null ? void 0 : root.nodeType) === 11 /* DOCUMENT_FRAGMENT_NODE */ && root.host) {
+    ev.target = root.host;
+    return ev.target;
   }
   return null;
 }
 function dispatchEvent(currentTarget, ev) {
+  dispatchTargets.set(ev, currentTarget);
   ev.target = currentTarget;
   triggerEventListener(currentTarget, ev);
   return true;
@@ -16202,11 +16257,11 @@ function serializeNodeToHtml(elm, serializationOptions = {}) {
     const chunks = Array.from(streamToHtml(child, opts, output));
     renderedNode += chunks.join("");
   }
-  return renderedNode.trim();
+  return trimHtmlWhitespace(renderedNode);
 }
 var shadowRootTag = "mock:shadow-root";
 function* streamToHtml(node, opts, output) {
-  var _a3, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p;
+  var _a3, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o;
   const isShadowRoot = node.nodeType === 11 /* DOCUMENT_FRAGMENT_NODE */;
   if (node.nodeType === 1 /* ELEMENT_NODE */ || isShadowRoot) {
     const tagName = isShadowRoot ? shadowRootTag : getTagName(node);
@@ -16247,7 +16302,7 @@ function* streamToHtml(node, opts, output) {
       for (let i = 0; i < attrsLength; i++) {
         const attr = attributes.item(i);
         const attrName = attr.name;
-        if (attrName === "style") {
+        if (attrName === "style" || !isValidAttributeName(attrName)) {
           continue;
         }
         if (tag === "template" && isShadowRoot && (attrName === "shadowrootmode" || attrName === "shadowrootdelegatesfocus")) {
@@ -16281,8 +16336,8 @@ function* streamToHtml(node, opts, output) {
           yield " xlink:" + attrName;
           output.currentLineWidth += attrName.length + 7;
         } else {
-          yield " " + attrNamespaceURI + ":" + attrName;
-          output.currentLineWidth += attrNamespaceURI.length + attrName.length + 2;
+          yield " " + attrName;
+          output.currentLineWidth += attrName.length + 1;
         }
         if (opts.prettyHtml && attrName === "class") {
           attrValue = attr.value = attrValue.split(" ").filter((t) => t !== "").sort().join(" ").trim();
@@ -16310,10 +16365,10 @@ function* streamToHtml(node, opts, output) {
         const cssText = node.style.cssText;
         if (opts.approximateLineWidth && opts.approximateLineWidth > 0 && output.currentLineWidth + cssText.length + 10 > opts.approximateLineWidth) {
           yield `
-style="${cssText}">`;
+style="${escapeString(cssText, true)}">`;
           output.currentLineWidth = 0;
         } else {
-          yield ` style="${cssText}">`;
+          yield ` style="${escapeString(cssText, true)}">`;
           output.currentLineWidth += cssText.length + 10;
         }
       } else {
@@ -16328,7 +16383,7 @@ style="${cssText}">`;
         yield* streamToHtml(shadowRoot, opts, output);
         output.indent = output.indent - ((_d = opts.indentSpaces) != null ? _d : 0);
         const childNodes = getChildNodes(node);
-        if (opts.newLines && (childNodes.length === 0 || childNodes.length === 1 && childNodes[0].nodeType === 3 /* TEXT_NODE */ && ((_e = childNodes[0].nodeValue) == null ? void 0 : _e.trim()) === "")) {
+        if (opts.newLines && (childNodes.length === 0 || childNodes.length === 1 && childNodes[0].nodeType === 3 /* TEXT_NODE */ && typeof childNodes[0].nodeValue === "string" && trimHtmlWhitespace(childNodes[0].nodeValue) === "" || hasOnlyRemovedComments(childNodes, opts))) {
           yield "\n";
           output.currentLineWidth = 0;
           for (let i = 0; i < output.indent; i++) {
@@ -16342,12 +16397,16 @@ style="${cssText}">`;
         const childNodes = tagName === "template" ? node.content.childNodes : getChildNodes(node);
         const childNodeLength = childNodes.length;
         if (childNodeLength > 0) {
-          if (childNodeLength === 1 && childNodes[0].nodeType === 3 /* TEXT_NODE */ && (typeof childNodes[0].nodeValue !== "string" || childNodes[0].nodeValue.trim() === "")) {
+          if (childNodeLength === 1 && childNodes[0].nodeType === 3 /* TEXT_NODE */ && (typeof childNodes[0].nodeValue !== "string" || trimHtmlWhitespace(childNodes[0].nodeValue) === "")) {
+          } else if (hasOnlyRemovedComments(childNodes, opts)) {
           } else {
-            const isWithinWhitespaceSensitiveNode = opts.newLines || ((_f = opts.indentSpaces) != null ? _f : 0) > 0 ? isWithinWhitespaceSensitive(node) : false;
-            if (!isWithinWhitespaceSensitiveNode && ((_g = opts.indentSpaces) != null ? _g : 0) > 0 && ignoreTag === false) {
-              output.indent = output.indent + ((_h = opts.indentSpaces) != null ? _h : 0);
+            const isWithinWhitespaceSensitiveNode = opts.newLines || ((_e = opts.indentSpaces) != null ? _e : 0) > 0 ? isWithinWhitespaceSensitive(node) : false;
+            if (!isWithinWhitespaceSensitiveNode && ((_f = opts.indentSpaces) != null ? _f : 0) > 0 && ignoreTag === false) {
+              output.indent = output.indent + ((_g = opts.indentSpaces) != null ? _g : 0);
             }
+            const isRawText = NON_ESCAPABLE_CONTENT.has(node.nodeName);
+            const isEscapableRawText = ESCAPABLE_RAW_TEXT.has(node.nodeName);
+            let childHtml = "";
             for (let i = 0; i < childNodeLength; i++) {
               const sId = node.attributes.getNamedItem(HYDRATE_ID);
               const isStencilDeclarativeShadowDOM = childNodes[i].nodeName.toLowerCase() === "template" && sId;
@@ -16356,15 +16415,24 @@ style="${cssText}">`;
 ${" ".repeat(output.indent)}<!--r.${sId.value}-->`;
                 continue;
               }
-              yield* streamToHtml(childNodes[i], opts, output);
+              if (isRawText || isEscapableRawText) {
+                childHtml += Array.from(streamToHtml(childNodes[i], opts, output)).join("");
+              } else {
+                yield* streamToHtml(childNodes[i], opts, output);
+              }
+            }
+            if (isRawText) {
+              yield escapeRawText(childHtml, node.nodeName);
+            } else if (isEscapableRawText) {
+              yield escapeClosingTag(childHtml, node.nodeName, "&lt;/");
             }
             if (ignoreTag === false) {
               if (opts.newLines && !isWithinWhitespaceSensitiveNode) {
                 yield "\n";
                 output.currentLineWidth = 0;
               }
-              if (((_i = opts.indentSpaces) != null ? _i : 0) > 0 && !isWithinWhitespaceSensitiveNode) {
-                output.indent = output.indent - ((_j = opts.indentSpaces) != null ? _j : 0);
+              if (((_h = opts.indentSpaces) != null ? _h : 0) > 0 && !isWithinWhitespaceSensitiveNode) {
+                output.indent = output.indent - ((_i = opts.indentSpaces) != null ? _i : 0);
                 for (let i = 0; i < output.indent; i++) {
                   yield " ";
                 }
@@ -16379,7 +16447,7 @@ ${" ".repeat(output.indent)}<!--r.${sId.value}-->`;
         }
       }
     }
-    if (((_k = opts.approximateLineWidth) != null ? _k : 0) > 0 && STRUCTURE_ELEMENTS.has(tagName)) {
+    if (((_j = opts.approximateLineWidth) != null ? _j : 0) > 0 && STRUCTURE_ELEMENTS.has(tagName)) {
       yield "\n";
       output.currentLineWidth = 0;
     }
@@ -16389,12 +16457,12 @@ ${" ".repeat(output.indent)}<!--r.${sId.value}-->`;
   } else if (node.nodeType === 3 /* TEXT_NODE */) {
     let textContent = node.nodeValue;
     if (typeof textContent === "string") {
-      const trimmedTextContent = textContent.trim();
+      const trimmedTextContent = trimHtmlWhitespace(textContent);
       if (trimmedTextContent === "") {
         if (isWithinWhitespaceSensitive(node)) {
           yield textContent;
           output.currentLineWidth += textContent.length;
-        } else if (((_l = opts.approximateLineWidth) != null ? _l : 0) > 0 && !output.isWithinBody) {
+        } else if (((_k = opts.approximateLineWidth) != null ? _k : 0) > 0 && !output.isWithinBody) {
         } else if (!opts.prettyHtml) {
           output.currentLineWidth += 1;
           if (opts.approximateLineWidth && opts.approximateLineWidth > 0 && output.currentLineWidth > opts.approximateLineWidth) {
@@ -16405,12 +16473,12 @@ ${" ".repeat(output.indent)}<!--r.${sId.value}-->`;
           }
         }
       } else {
-        const isWithinWhitespaceSensitiveNode = opts.newLines || ((_m = opts.indentSpaces) != null ? _m : 0) > 0 || opts.prettyHtml ? isWithinWhitespaceSensitive(node) : false;
+        const isWithinWhitespaceSensitiveNode = opts.newLines || ((_l = opts.indentSpaces) != null ? _l : 0) > 0 || opts.prettyHtml ? isWithinWhitespaceSensitive(node) : false;
         if (opts.newLines && !isWithinWhitespaceSensitiveNode) {
           yield "\n";
           output.currentLineWidth = 0;
         }
-        if (((_n = opts.indentSpaces) != null ? _n : 0) > 0 && !isWithinWhitespaceSensitiveNode) {
+        if (((_m = opts.indentSpaces) != null ? _m : 0) > 0 && !isWithinWhitespaceSensitiveNode) {
           for (let i = 0; i < output.indent; i++) {
             yield " ";
           }
@@ -16429,23 +16497,23 @@ ${" ".repeat(output.indent)}<!--r.${sId.value}-->`;
             output.currentLineWidth += textContentLength;
           } else {
             if (opts.prettyHtml && !isWithinWhitespaceSensitiveNode) {
-              yield escapeString(textContent.replace(/\s\s+/g, " ").trim(), false);
+              yield escapeString(trimHtmlWhitespace(textContent.replace(HTML_WHITESPACE_RUN_REGEX, " ")), false);
               output.currentLineWidth += textContentLength;
             } else {
               if (isWithinWhitespaceSensitive(node)) {
                 output.currentLineWidth += textContentLength;
               } else {
-                if (/\s/.test(textContent.charAt(0))) {
-                  textContent = " " + textContent.trimLeft();
+                if (isHtmlWhitespace(textContent.charCodeAt(0))) {
+                  textContent = " " + trimHtmlWhitespace(textContent, true, false);
                 }
                 textContentLength = textContent.length;
                 if (textContentLength > 1) {
-                  if (/\s/.test(textContent.charAt(textContentLength - 1))) {
+                  if (isHtmlWhitespace(textContent.charCodeAt(textContentLength - 1))) {
                     if (opts.approximateLineWidth && opts.approximateLineWidth > 0 && output.currentLineWidth + textContentLength > opts.approximateLineWidth) {
-                      textContent = textContent.trimRight() + "\n";
+                      textContent = trimHtmlWhitespace(textContent, false, true) + "\n";
                       output.currentLineWidth = 0;
                     } else {
-                      textContent = textContent.trimRight() + " ";
+                      textContent = trimHtmlWhitespace(textContent, false, true) + " ";
                     }
                   }
                 }
@@ -16459,16 +16527,15 @@ ${" ".repeat(output.indent)}<!--r.${sId.value}-->`;
     }
   } else if (node.nodeType === 8 /* COMMENT_NODE */) {
     const nodeValue = node.nodeValue;
-    const isHydrateAnnotation = (nodeValue == null ? void 0 : nodeValue.startsWith(CONTENT_REF_ID + ".")) || (nodeValue == null ? void 0 : nodeValue.startsWith(ORG_LOCATION_ID + ".")) || (nodeValue == null ? void 0 : nodeValue.startsWith(SLOT_NODE_ID + ".")) || (nodeValue == null ? void 0 : nodeValue.startsWith(TEXT_NODE_ID + "."));
-    if (opts.removeHtmlComments && !isHydrateAnnotation) {
+    if (isRemovedComment(node, opts)) {
       return;
     }
-    const isWithinWhitespaceSensitiveNode = opts.newLines || ((_o = opts.indentSpaces) != null ? _o : 0) > 0 ? isWithinWhitespaceSensitive(node) : false;
+    const isWithinWhitespaceSensitiveNode = opts.newLines || ((_n = opts.indentSpaces) != null ? _n : 0) > 0 ? isWithinWhitespaceSensitive(node) : false;
     if (opts.newLines && !isWithinWhitespaceSensitiveNode) {
       yield "\n";
       output.currentLineWidth = 0;
     }
-    if (((_p = opts.indentSpaces) != null ? _p : 0) > 0 && !isWithinWhitespaceSensitiveNode) {
+    if (((_o = opts.indentSpaces) != null ? _o : 0) > 0 && !isWithinWhitespaceSensitiveNode) {
       for (let i = 0; i < output.indent; i++) {
         yield " ";
       }
@@ -16487,13 +16554,49 @@ var NBSP_REGEX = /\u00a0/g;
 var DOUBLE_QUOTE_REGEX = /"/g;
 var LT_REGEX = /</g;
 var GT_REGEX = />/g;
+var HTML_WHITESPACE_RUN_REGEX = /[ \t\n\f\r]{2,}/g;
 var CAN_REMOVE_ATTR_QUOTES = /^[^ \t\n\f\r"'`=<>\/\\-]+$/;
+var SCRIPT_TAG_OPEN_REGEX = /<(?=script[\t\n\f\r \/>])/gi;
 function getTagName(element) {
   if (element.namespaceURI === "http://www.w3.org/1999/xhtml") {
     return element.nodeName.toLowerCase();
   } else {
     return element.nodeName;
   }
+}
+function isHtmlWhitespace(code) {
+  return code === 32 || code === 9 || code === 10 || code === 12 || code === 13;
+}
+function trimHtmlWhitespace(str, start = true, end = true) {
+  let from = 0;
+  let to = str.length;
+  while (start && from < to && isHtmlWhitespace(str.charCodeAt(from))) {
+    from++;
+  }
+  while (end && to > from && isHtmlWhitespace(str.charCodeAt(to - 1))) {
+    to--;
+  }
+  return str.slice(from, to);
+}
+function escapeRawText(str, parentTagName) {
+  if (parentTagName === "SCRIPT") {
+    const lastCommentClose = str.lastIndexOf("-->");
+    const tailStart = lastCommentClose > -1 ? lastCommentClose + 3 : 0;
+    const tail = str.slice(tailStart);
+    const commentOpen = tail.indexOf("<!--");
+    if (commentOpen > -1) {
+      const scriptSearchStart = tailStart + commentOpen + 4;
+      str = str.slice(0, scriptSearchStart) + str.slice(scriptSearchStart).replace(SCRIPT_TAG_OPEN_REGEX, "\\u003C");
+    }
+  }
+  const replacement = parentTagName === "SCRIPT" || parentTagName === "STYLE" ? "<\\/" : "&lt;/";
+  return escapeClosingTag(str, parentTagName, replacement);
+}
+function escapeClosingTag(str, tagName, replacement) {
+  if (!str.toLowerCase().includes("</" + tagName.toLowerCase())) {
+    return str;
+  }
+  return str.replace(new RegExp("</(?=" + tagName + ")", "gi"), replacement);
 }
 function escapeString(str, attrMode) {
   str = str.replace(AMP_REGEX, "&amp;").replace(NBSP_REGEX, "&nbsp;");
@@ -16512,6 +16615,26 @@ function isWithinWhitespaceSensitive(node) {
   }
   return false;
 }
+function isRemovedComment(node, opts) {
+  if (node.nodeType !== 8 /* COMMENT_NODE */ || !opts.removeHtmlComments) {
+    return false;
+  }
+  const nodeValue = node.nodeValue;
+  const isHydrateAnnotation = (nodeValue == null ? void 0 : nodeValue.startsWith(CONTENT_REF_ID + ".")) || (nodeValue == null ? void 0 : nodeValue.startsWith(ORG_LOCATION_ID + ".")) || (nodeValue == null ? void 0 : nodeValue.startsWith(SLOT_NODE_ID + ".")) || (nodeValue == null ? void 0 : nodeValue.startsWith(TEXT_NODE_ID + "."));
+  return !isHydrateAnnotation;
+}
+function hasOnlyRemovedComments(childNodes, opts) {
+  let hasRemovedComment = false;
+  for (let i = 0; i < childNodes.length; i++) {
+    const childNode = childNodes[i];
+    if (isRemovedComment(childNode, opts)) {
+      hasRemovedComment = true;
+    } else if (childNode.nodeType !== 3 /* TEXT_NODE */ || typeof childNode.nodeValue === "string" && trimHtmlWhitespace(childNode.nodeValue) !== "") {
+      return false;
+    }
+  }
+  return hasRemovedComment;
+}
 function getChildNodes(node) {
   return node.__childNodes || node.childNodes;
 }
@@ -16525,6 +16648,7 @@ var NON_ESCAPABLE_CONTENT = /* @__PURE__ */ new Set([
   "NOFRAMES",
   "PLAINTEXT"
 ]);
+var ESCAPABLE_RAW_TEXT = /* @__PURE__ */ new Set(["TEXTAREA", "TITLE"]);
 var WHITESPACE_SENSITIVE = /* @__PURE__ */ new Set([
   "CODE",
   "OUTPUT",
@@ -16686,7 +16810,7 @@ function validateToken(token) {
 function getItems(elm, attr) {
   const value = elm.getAttribute(attr);
   if (typeof value === "string" && value.length > 0) {
-    return value.trim().split(" ").filter((c) => c.length > 0);
+    return value.split(/[ \t\n\f\r]+/).filter((c) => c.length > 0);
   }
   return [];
 }
@@ -16879,22 +17003,26 @@ var MockNodeList = class {
     this.length = length;
   }
 };
+var MockElementInternals = class {
+  states = /* @__PURE__ */ new Set();
+  setFormValue() {
+  }
+  setValidity() {
+  }
+  checkValidity() {
+    return true;
+  }
+  reportValidity() {
+    return true;
+  }
+};
 var MockElement = class extends MockNode2 {
   __namespaceURI;
   __attributeMap;
   __shadowRoot;
   __style;
   attachInternals() {
-    return new Proxy({}, {
-      get: function(_target, prop, _receiver) {
-        if ("process" in globalThis && globalThis.process.env.__STENCIL_SPEC_TESTS__) {
-          console.error(
-            `NOTE: Property ${String(prop)} was accessed on ElementInternals, but this property is not implemented.
-  Testing components with ElementInternals is fully supported in e2e tests.`
-          );
-        }
-      }
-    });
+    return new MockElementInternals();
   }
   constructor(ownerDocument, nodeName, namespaceURI = null) {
     super(ownerDocument, 1 /* ELEMENT_NODE */, typeof nodeName === "string" ? nodeName : null, null);
@@ -17168,7 +17296,9 @@ var MockElement = class extends MockNode2 {
     return this.hasAttributeNS(null, "hidden");
   }
   set hidden(isHidden) {
-    if (isHidden === true) {
+    if (isHidden === "until-found") {
+      this.setAttributeNS(null, "hidden", "until-found");
+    } else if (isHidden === true) {
       this.setAttributeNS(null, "hidden", "");
     } else {
       this.removeAttributeNS(null, "hidden");
@@ -17213,9 +17343,11 @@ var MockElement = class extends MockNode2 {
     return null;
   }
   getElementsByClassName(classNames) {
-    const classes = classNames.trim().split(" ").filter((c) => c.length > 0);
+    const classes = classNames.split(/[ \t\n\f\r]+/).filter((c) => c.length > 0);
     const results = [];
-    getElementsByClassName(this, classes, results);
+    if (classes.length > 0) {
+      getElementsByClassName(this, classes, results);
+    }
     return results;
   }
   getElementsByTagName(tagName) {
@@ -17255,6 +17387,9 @@ var MockElement = class extends MockNode2 {
     removeEventListener(this, type, handler);
   }
   setAttribute(attrName, value) {
+    if (!isValidAttributeName(attrName)) {
+      return;
+    }
     if (attrName === "style") {
       this.style = value;
     } else {
@@ -17284,6 +17419,9 @@ var MockElement = class extends MockNode2 {
     }
   }
   setAttributeNS(namespaceURI, attrName, value) {
+    if (!isValidAttributeName(attrName)) {
+      return;
+    }
     const attributes = this.attributes;
     let attr = attributes.getNamedItemNS(namespaceURI, attrName);
     const checkAttrChanged = checkAttributeChanged(this);
@@ -17347,6 +17485,22 @@ var MockElement = class extends MockNode2 {
   }
   set title(value) {
     this.setAttributeNS(null, "title", value);
+  }
+  toggleAttribute(attrName, force) {
+    if (!isValidAttributeName(attrName)) {
+      return false;
+    }
+    const has = this.hasAttribute(attrName);
+    if (force != null ? force : !has) {
+      if (!has) {
+        this.setAttribute(attrName, "");
+      }
+      return true;
+    }
+    if (has) {
+      this.removeAttribute(attrName);
+    }
+    return false;
   }
   animate() {
   }
@@ -17542,10 +17696,8 @@ function getElementsByClassName(elm, classNames, foundElms) {
   const children = elm.children;
   for (let i = 0, ii = children.length; i < ii; i++) {
     const childElm = children[i];
-    for (let j = 0, jj = classNames.length; j < jj; j++) {
-      if (childElm.classList.contains(classNames[j])) {
-        foundElms.push(childElm);
-      }
+    if (classNames.every((className) => childElm.classList.contains(className))) {
+      foundElms.push(childElm);
     }
     getElementsByClassName(childElm, classNames, foundElms);
   }
@@ -18492,6 +18644,13 @@ function getLabelsForElement(elm) {
       parent = parent.parentNode;
     }
   }
+  Object.defineProperty(labels, "item", {
+    value: (index) => {
+      var _a3;
+      return (_a3 = labels[index]) != null ? _a3 : null;
+    },
+    enumerable: false
+  });
   return labels;
 }
 function patchPropAttributes(prototype, attrs, defaults2 = {}) {
@@ -23583,6 +23742,13 @@ function renderToString(html, options, asStream) {
   opts.constrainTimeouts = false;
   return hydrateDocument(html, opts, asStream);
 }
+var FULL_DOCUMENT_REGEX = /^\s*<(?:!doctype|html|head|body)[\s>]/i;
+function createWindowFromString(html, fullDocument) {
+  if (fullDocument !== false || FULL_DOCUMENT_REGEX.test(html)) {
+    return new MockWindow(html);
+  }
+  return new MockWindow(`<html><head></head><body>${html}</body></html>`);
+}
 function hydrateDocument(doc, options, asStream) {
   const opts = normalizeHydrateOptions(options);
   opts.serializeShadowRoot = typeof opts.serializeShadowRoot === "undefined" ? "declarative-shadow-dom" : opts.serializeShadowRoot;
@@ -23595,7 +23761,7 @@ function hydrateDocument(doc, options, asStream) {
     try {
       opts.destroyWindow = true;
       opts.destroyDocument = true;
-      win2 = new MockWindow(doc);
+      win2 = createWindowFromString(doc, opts.fullDocument);
       if (!asStream) {
         return render2(win2, opts, results).then(() => results);
       }

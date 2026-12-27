@@ -16,10 +16,10 @@
     "@stencil-storybook-boilerplate/core": "^0.0.1"
   },
   "devDependencies": {
-    "@stencil/react-output-target": "^1.6.2",
-    "@types/react": "^19.3.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "@stencil/react-output-target": "^1.9.0",
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7"
   },
   "keywords": [],

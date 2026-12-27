@@ -13,10 +13,10 @@
   },
   "devDependencies": {
     "style-dictionary": "^5.8.1",
-    "concurrently": "^10.0.5",
+    "concurrently": "^10.1.0",
     "lodash": "^4.18.1",
     "json5": "^2.2.3",
-    "tsx": "^4.23.15"
+    "tsx": "^4.23.16"
   },
   "author": "Artur Sopelnik <artur.sopelnik93@gmail.com>",
   "license": "MIT"
