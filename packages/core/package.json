@@ -35,30 +35,23 @@
     "test.e2e": "playwright test",
     "generate": "stencil generate",
     "update": "npx npm-check-updates -u",
-    "preview": "npx http-server www",
-    "storybook": "storybook dev -p 6007",
-    "build-storybook": "storybook build"
+    "preview": "npx http-server www"
   },
   "devDependencies": {
+    "concurrently": "^10.0.5",
+    "vite": "^8.3.2",
     "@playwright/test": "^1.63.0",
     "@stencil/angular-output-target": "^1.5.0",
     "@stencil/core": "^4.45.2",
     "@stencil/playwright": "^0.5.1",
     "@stencil/react-output-target": "^1.6.2",
     "@stencil/sass": "3.3.3",
-    "@stencil/storybook-plugin": "^1.1.1",
     "@stencil/utils": "^0.0.5",
-    "@stencil/vitest": "^1.15.1",
     "@stencil/vue-output-target": "^0.14.3",
-    "@storybook/addon-a11y": "^11.1.0",
-    "@storybook/addon-docs": "^11.1.0",
-    "@storybook/addon-themes": "^11.1.0",
-    "concurrently": "^10.0.5",
+    "@stencil/vitest": "^1.15.1",
+    "vitest": "^4.1.11",
     "http-server": "^14.1.1",
-    "rollup-plugin-postcss": "^4.0.2",
-    "storybook": "^11.1.0",
-    "vite": "^8.3.2",
-    "vitest": "^4.1.11"
+    "rollup-plugin-postcss": "^4.0.2"
   },
   "license": "MIT"
 }

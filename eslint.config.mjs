@@ -19,7 +19,6 @@ export default defineConfig([
       "./packages/core/.stencil",
       "./packages/core/hydrate",
       "./packages/core/www",
-      "./packages/core/storybook-static",
       "./packages/design-tokens/tokens/extended",
       "./packages/storybook/www",
       "./packages/storybook/storybook-static",

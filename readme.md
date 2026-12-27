@@ -13,27 +13,11 @@ A modern boilerplate for building fast and robust design systems for [React](htt
 
 This monorepo is structured using [Lerna](https://lerna.js.org/). For more details, check out my [blog post](https://www.designsystemscollective.com/how-to-use-storybook-with-stencil-in-2025-and-why-lit-isnt-the-best-choice-81fb5c2d521e).
 
-## 📢 Two ways to run Storybook with Stencil (as of December 2026)
+## 📢 What about the official plugin? (as of December 2026)
 
-There is now an official [`@stencil/storybook-plugin`](https://www.npmjs.com/package/@stencil/storybook-plugin) that supports Storybook 11. Its readme still says "don't use it yet", so this boilerplate keeps its own setup as the default and ships the plugin as an example next to it.
+There is an official [`@stencil/storybook-plugin`](https://www.npmjs.com/package/@stencil/storybook-plugin), but it is still not finished. Its own readme says "don't use it yet", and in our test with Storybook 11 the build failed as soon as Storybook lived in its own package, as it does in this monorepo.
 
-|                          | Own setup (default)                           | Official plugin (example)                                                                            |
-| ------------------------ | --------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Location                 | `packages/storybook`                          | `packages/core/.storybook` and `packages/core/stories`                                               |
-| Framework                | `@storybook/web-components-vite`              | `@stencil/storybook-plugin`                                                                          |
-| Stories                  | Lit templates                                 | Stencil component class, no template needed                                                          |
-| What Storybook loads     | The finished Stencil build                    | Components compiled by the plugin                                                                    |
-| Storybook in own package | Yes                                           | Did not work in our test, it has to run inside the Stencil package                                   |
-| Update on save           | Page reload through `vite-plugin-live-reload` | Works for `.tsx`, SCSS changes are an [open issue](https://github.com/stenciljs/storybook/issues/54) |
-
-Try the plugin (after `npm run build`):
-
-```bash
-cd packages/core
-npm run storybook
-```
-
-We will switch the default once the Stencil team calls the plugin ready.
+So this boilerplate keeps its own setup, which works with Storybook 11. We will switch once the plugin is ready.
 
 ## 📖 Features
 
