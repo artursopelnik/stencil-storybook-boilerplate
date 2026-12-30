@@ -9,6 +9,6 @@ test.describe('my-component', () => {
 
     // Rest of test
     const component = await page.locator('my-component');
-    await expect(component).toHaveText(`Hello World! I'm Stencil 'Don't call me a framework' JS`);
+    await expect(component).toHaveText(`Hello World! I'm Stencil 'Don't call me a framework' JScount is 0`);
   });
 });
